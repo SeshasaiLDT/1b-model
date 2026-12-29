@@ -1,0 +1,13 @@
+# Cloud TPU VM (v5p-8 / v6e-4). For local CPU tests use `pip install jax` instead of jax[tpu].
+-f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+jax[tpu]>=0.7
+optax>=0.2.5
+orbax-checkpoint>=0.11
+fsspec>=2024.6
+gcsfs>=2024.6
+safetensors>=0.4
+numpy>=1.26,<3
+PyYAML>=6,<7
+# only needed for scripts/export_jax_to_safetensors.py --torch-checkpoint-dir and tests/test_jax_parity.py:
+# torch>=2.5,<3
+# pytest>=8,<10
