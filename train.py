@@ -27,18 +27,24 @@ def main():
     if device.type=="cuda" and dtype==torch.bfloat16 and not torch.cuda.is_bf16_supported(): raise RuntimeError("BF16 unsupported")
     random.seed(t["seed"]);np.random.seed(t["seed"]);torch.manual_seed(t["seed"])
     stream=TokenStream(d["manifest"],"train")
-    val=TokenStream(d["manifest"],"val")
+    domains=sorted(d["mix"])
+    val={name:TokenStream(d["manifest"],"val",name) for name in domains}
     batch_tokens=t["seq_len"]*t["micro_batch"]*t["grad_accum"]
     target=batch_tokens*t["max_steps"]
     if target!=d["target_train_tokens"] or stream.ends[-1]!=target+1: raise ValueError("One-pass budget mismatch")
     manifest=Path(d["manifest"]).read_bytes()
     tokenizer=Path(d["tokenizer"]).read_bytes()
     if json.loads(manifest)["tokenizer_sha256"]!=hashlib.sha256(tokenizer).hexdigest(): raise ValueError("Tokenizer mismatch")
+    if {k:round(v,6) for k,v in json.loads(manifest)["mix"].items()}!={k:round(v,6) for k,v in d["mix"].items()}: raise ValueError("Data mix mismatch")
     signature=hashlib.sha256(raw+manifest+tokenizer).hexdigest()
     model=Transformer(ModelConfig(**cfg["model"])).to(device)
     model.activation_checkpointing=t["activation_checkpointing"]
     print("total, active parameters:",model.parameter_counts(),flush=True)
-    optimizer=torch.optim.AdamW(model.parameters(),lr=t["learning_rate"],betas=tuple(t["betas"]),weight_decay=t["weight_decay"])
+    decay,no_decay=[],[]
+    for name,param in model.named_parameters():
+        (no_decay if param.ndim<2 or name.startswith("embedding.") else decay).append(param)
+    print("decayed, non-decayed tensors:",len(decay),len(no_decay),flush=True)
+    optimizer=torch.optim.AdamW([{"params":decay,"weight_decay":t["weight_decay"]},{"params":no_decay,"weight_decay":0.0}],lr=t["learning_rate"],betas=tuple(t["betas"]))
     scheduler=cosine(optimizer,t["learning_rate"],t["min_lr"],t["warmup_steps"],t["max_steps"])
     step,stream.cursor=restore(t["checkpoint_dir"],model,optimizer,scheduler,signature)
     if stream.cursor!=step*batch_tokens: raise ValueError("Checkpoint cursor mismatch")
@@ -62,7 +68,7 @@ def main():
         if step%t["checkpoint_every"]==0 or stop.requested or step==t["max_steps"]:
             save(t["checkpoint_dir"],step,model,optimizer,scheduler,stream.cursor,signature,t["keep_last"])
         if not stop.requested and step%t["eval_every"]==0:
-            print(evaluate(model,val,t["seq_len"],t["eval_batches"],device,dtype),flush=True)
+            print(json.dumps({"step":step,**evaluate(model,val,t["seq_len"],t["eval_batches"],device,dtype)}),flush=True)
     if stop.requested and step:
         save(t["checkpoint_dir"],step,model,optimizer,scheduler,stream.cursor,signature,t["keep_last"])
 

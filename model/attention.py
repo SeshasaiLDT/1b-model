@@ -17,9 +17,10 @@ class Attention(nn.Module):
 
     def rope(self, x):
         angles = torch.outer(torch.arange(x.shape[-2], device=x.device).float(), self.inv_freq.float())
-        c, s = angles.cos().to(x.dtype), angles.sin().to(x.dtype)
-        a, b = x[..., 0::2], x[..., 1::2]
-        return torch.stack((a*c-b*s, a*s+b*c), dim=-1).flatten(-2)
+        c, s = angles.cos(), angles.sin()
+        xf = x.float()  # rotate in fp32, cast back to the activation dtype
+        a, b = xf[..., 0::2], xf[..., 1::2]
+        return torch.stack((a*c-b*s, a*s+b*c), dim=-1).flatten(-2).to(x.dtype)
 
     def forward(self, x):
         b,t,_ = x.shape

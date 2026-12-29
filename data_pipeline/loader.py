@@ -5,9 +5,10 @@ import numpy as np
 import torch
 
 class TokenStream:
-    def __init__(self, manifest, split):
+    def __init__(self, manifest, split, domain=None):
         path = Path(manifest)
         entries = json.loads(path.read_text())[split]
+        if domain is not None: entries = entries[domain]
         self.arrays = [np.memmap(path.parent/e["file"], dtype="<u2", mode="r") for e in entries]
         self.ends = [0]
         for arr,e in zip(self.arrays,entries):

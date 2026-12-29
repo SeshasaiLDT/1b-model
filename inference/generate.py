@@ -20,7 +20,7 @@ def main():
     state=torch.load(root/(root/"latest").read_text().strip()/"state.pt",map_location="cpu",weights_only=False)
     m.load_state_dict(state["model"]);del state
     m.to(a.device).eval()
-    ids=tok.encode(a.prompt).ids or [tok.token_to_id("<bos>")]
+    ids=[tok.token_to_id("<bos>")]+tok.encode(a.prompt).ids
     for _ in range(a.tokens):
         x=torch.tensor([ids[-m.cfg.context:]],device=a.device)
         logits=m(x)["logits"][0,-1].float()

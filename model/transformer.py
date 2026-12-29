@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 import torch
 from torch import nn
@@ -48,6 +49,11 @@ class Transformer(nn.Module):
         self.norm = nn.RMSNorm(cfg.hidden_size, eps=1e-5)
         self.activation_checkpointing = False
         self.apply(self.init_weights)
+        std = 0.02 / math.sqrt(2 * cfg.layers)  # depth-scaled init for residual output projections
+        for block in self.blocks:
+            nn.init.normal_(block.attn.o.weight, std=std)
+            for expert in block.moe.experts:
+                nn.init.normal_(expert.down.weight, std=std)
 
     @staticmethod
     def init_weights(m):

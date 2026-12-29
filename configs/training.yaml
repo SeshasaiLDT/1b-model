@@ -15,7 +15,7 @@ training:
   seq_len: 4096
   micro_batch: 1
   grad_accum: 64
-  max_steps: 190735
+  max_steps: 152587
   learning_rate: 0.0003
   min_lr: 0.00003
   warmup_steps: 2000
@@ -26,13 +26,13 @@ training:
   activation_checkpointing: true
   checkpoint_every: 500
   eval_every: 500
-  eval_batches: 20
+  eval_batches: 64  # x 4096 = 262144 tokens per validation domain
   keep_last: 3
   seed: 1337
   checkpoint_dir: checkpoints
 data:
   manifest: data/shards/manifest.json
   tokenizer: data/tokenizer/tokenizer.json
-  target_train_tokens: 50000035840
+  target_train_tokens: 39999766528  # 152587 steps x 262144 tokens/step
   shard_tokens: 50000000
-  val_fraction: 0.01
+  mix: {fineweb_edu: 0.50, dclm: 0.30, code: 0.12, math: 0.08}
